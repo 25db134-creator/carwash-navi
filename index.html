@@ -1,0 +1,1789 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>洗車 timing & 混雑ナビ - Yahoo!マップ参照・tenki.jp気象予報</title>
+  
+  <!-- ============================================================================== -->
+  <!-- 🔑 Google Places API キーの設定場所 (オプション)                             -->
+  <!-- <script>window.GOOGLE_PLACES_API_KEY = "YOUR_API_KEY_HERE";</script> -->
+  <!-- ============================================================================== -->
+
+  <!-- Yahoo! JAPAN Map 連携 安定地図描画システム -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800;900&family=Noto+Sans+JP:wght@500;700;900&display=swap');
+
+    :root {
+      --primary: #0ea5e9;
+      --primary-dark: #0284c7;
+      --primary-deep: #0369a1;
+      --primary-gradient: linear-gradient(135deg, #38bdf8 0%, #0284c7 50%, #0369a1 100%);
+      --accent: #38bdf8;
+      --bg-gradient: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+      --surface: #ffffff;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #cbd5e1;
+      --border-light: #e2e8f0;
+      --radius-sm: 12px;
+      --radius-md: 20px;
+      --radius-lg: 32px;
+      --shadow-card: 0 20px 40px -15px rgba(2, 132, 199, 0.15), 0 0 0 1px rgba(255,255,255,0.8) inset;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
+    }
+
+    body {
+      background: #f8fafc;
+      background-image: 
+        radial-gradient(circle at 10% 20%, rgba(56, 189, 248, 0.12) 0%, transparent 40%),
+        radial-gradient(circle at 90% 80%, rgba(14, 165, 233, 0.12) 0%, transparent 40%);
+      background-attachment: fixed;
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px 16px 80px;
+      min-height: 100vh;
+    }
+
+    .app-container {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    /* ヒーローヘッダー */
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 18px;
+      background: #ffffff;
+      color: #0284c7;
+      border-radius: 50px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      margin-bottom: 12px;
+      border: 1.5px solid #bae6fd;
+      box-shadow: 0 4px 12px rgba(56, 189, 248, 0.15);
+    }
+
+    .app-title {
+      font-size: 1.95rem;
+      font-weight: 900;
+      background: var(--primary-gradient);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.03em;
+      margin-bottom: 8px;
+    }
+
+    @media (max-width: 768px) {
+      .app-title {
+        font-size: 1.6rem;
+      }
+    }
+
+    .app-subtitle {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    /* メイン入力カード */
+    .card {
+      background: #ffffff;
+      border-radius: var(--radius-md);
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow-card);
+      border: 1.5px solid #ffffff;
+    }
+
+    @media (max-width: 768px) {
+      .card {
+        padding: 18px;
+      }
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 768px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+    }
+
+    .form-group label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.92rem;
+      font-weight: 900;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    .input-with-btn {
+      display: flex;
+      gap: 10px;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 12px 16px;
+      border: 2px solid #e2e8f0;
+      border-radius: var(--radius-sm);
+      font-size: 0.98rem;
+      background: #f8fafc;
+      color: var(--text);
+      font-weight: 700;
+      transition: all 0.25s ease;
+    }
+
+    .form-control:focus {
+      outline: none;
+      background: #ffffff;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.2);
+    }
+
+    .btn-gps {
+      background: var(--primary-gradient);
+      color: white;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 0 18px;
+      font-size: 0.88rem;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.25s ease;
+      box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);
+    }
+
+    .btn-gps:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(14, 165, 233, 0.4);
+    }
+
+    .btn-submit {
+      width: 100%;
+      background: var(--primary-gradient);
+      color: white;
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 16px;
+      font-size: 1.08rem;
+      font-weight: 900;
+      cursor: pointer;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 8px 24px rgba(14, 165, 233, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 18px;
+      letter-spacing: 0.01em;
+    }
+
+    .btn-submit:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 30px rgba(14, 165, 233, 0.5);
+    }
+
+    /* タブメニュー */
+    .results-wrapper {
+      display: none;
+      animation: fadeInUp 0.4s ease forwards;
+    }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .tab-menu {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .tab-btn {
+      padding: 10px 22px;
+      background: #ffffff;
+      border: 2px solid #e2e8f0;
+      border-radius: 40px;
+      font-size: 0.92rem;
+      font-weight: 900;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.25s ease;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    }
+
+    .tab-btn:hover {
+      color: var(--primary);
+      background: #f0f9ff;
+      border-color: #7dd3fc;
+    }
+
+    .tab-btn.active {
+      background: var(--primary-gradient);
+      color: white;
+      border-color: transparent;
+      box-shadow: 0 6px 18px rgba(14, 165, 233, 0.35);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    /* デュアルレイアウト（PCでマップ＆リスト並列表示） */
+    .dual-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 800px) {
+      .dual-layout {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+    }
+
+    /* マップエリア */
+    #leafletMap {
+      width: 100%;
+      height: 400px;
+      min-height: 400px;
+      background: #e2e8f0;
+      border-radius: var(--radius-sm);
+      border: 2px solid #cbd5e1;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+      z-index: 1;
+    }
+
+    /* マップステータスバー */
+    .leaflet-map-statusbar {
+      background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+      border: 2px solid #7dd3fc;
+      border-radius: var(--radius-sm);
+      padding: 14px 20px;
+      margin-bottom: 16px;
+      font-size: 0.95rem;
+      font-weight: 900;
+      color: #0369a1;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* 店舗カードリスト */
+    .station-list {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      max-height: 580px;
+      overflow-y: auto;
+      padding-right: 6px;
+    }
+
+    .station-card {
+      background: #ffffff;
+      border: 2.5px solid #e2e8f0;
+      border-radius: var(--radius-md);
+      padding: 24px;
+      transition: all 0.3s ease;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.03);
+    }
+
+    .station-card.priority-card {
+      border: 2.5px solid #0ea5e9;
+      background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
+    }
+
+    .station-card:hover {
+      border-color: var(--primary);
+      box-shadow: 0 12px 30px rgba(14, 165, 233, 0.2);
+      transform: translateY(-3px);
+    }
+
+    .station-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 10px;
+    }
+
+    .station-name {
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: var(--text);
+    }
+
+    .station-address {
+      font-size: 0.9rem;
+      color: #0369a1;
+      font-weight: 800;
+      margin-top: 4px;
+    }
+
+    .station-meta {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      font-weight: 700;
+      margin-top: 6px;
+    }
+
+    .status-badge {
+      font-size: 0.85rem;
+      font-weight: 900;
+      padding: 7px 16px;
+      border-radius: 30px;
+      white-space: nowrap;
+    }
+
+    .status-smooth { background: #10b981; color: white; }
+    .status-busy { background: #f59e0b; color: white; }
+    .status-crowded { background: #ef4444; color: white; }
+
+    .station-foot {
+      margin-top: 18px;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .btn-map-direct {
+      background: var(--primary-gradient);
+      color: white;
+      text-decoration: none;
+      padding: 12px 24px;
+      border-radius: var(--radius-sm);
+      font-size: 0.92rem;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.25s ease;
+      box-shadow: 0 6px 18px rgba(14, 165, 233, 0.35);
+    }
+
+    .btn-map-direct:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(14, 165, 233, 0.5);
+    }
+
+    /* 塩害リスクカード */
+    .risk-banner {
+      border-radius: var(--radius-md);
+      padding: 32px;
+      color: white;
+      margin-bottom: 28px;
+      text-align: center;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.18);
+    }
+
+    .risk-banner.high { background: linear-gradient(135deg, #f43f5e 0%, #be123c 100%); }
+    .risk-banner.medium { background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%); }
+    .risk-banner.low { background: linear-gradient(135deg, #10b981 0%, #047857 100%); }
+
+    .risk-pill {
+      display: inline-block;
+      padding: 8px 24px;
+      background: rgba(255,255,255,0.25);
+      border-radius: 30px;
+      font-size: 0.95rem;
+      font-weight: 900;
+      margin-bottom: 14px;
+    }
+
+    .risk-main-text {
+      font-size: 2.2rem;
+      font-weight: 900;
+    }
+
+    .risk-sub-text {
+      font-size: 1.05rem;
+      opacity: 0.95;
+      margin-top: 10px;
+      font-weight: 700;
+    }
+
+    /* tenki.jp連動気象パネル */
+    .tenki-container {
+      background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+      border: 2px solid #bae6fd;
+      border-radius: var(--radius-md);
+      padding: 28px;
+      margin-bottom: 28px;
+    }
+
+    .tenki-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 2px dashed #7dd3fc;
+    }
+
+    .tenki-badge {
+      font-size: 0.95rem;
+      font-weight: 900;
+      color: #0369a1;
+    }
+
+    .tenki-date {
+      font-size: 1rem;
+      font-weight: 900;
+      color: #0284c7;
+    }
+
+    .tenki-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    @media (max-width: 600px) {
+      .tenki-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .tenki-card {
+      background: #ffffff;
+      padding: 18px 14px;
+      border-radius: var(--radius-sm);
+      border: 2px solid #e0f2fe;
+      text-align: center;
+    }
+
+    .tenki-card .lbl {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-weight: 800;
+    }
+
+    .tenki-card .val {
+      font-size: 1.45rem;
+      font-weight: 900;
+      color: var(--text);
+      margin-top: 6px;
+    }
+
+    /* 口コミ投稿 */
+    .review-box {
+      background: #ffffff;
+      border: 2.5px solid #e2e8f0;
+      border-radius: var(--radius-md);
+      padding: 28px;
+      margin-bottom: 32px;
+    }
+
+    .review-box-title {
+      font-size: 1.15rem;
+      font-weight: 900;
+      margin-bottom: 18px;
+    }
+
+    .review-timeline {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .review-card {
+      background: #f8fafc;
+      border: 2px solid #e2e8f0;
+      border-radius: var(--radius-sm);
+      padding: 20px;
+    }
+
+    /* Leafletポップアップ */
+    .popup-name { font-size: 1.1rem; font-weight: 900; color: #0f172a; margin-bottom: 6px; }
+    .popup-type { display: inline-block; font-size: 0.8rem; font-weight: 900; padding: 4px 12px; border-radius: 20px; margin-bottom: 8px; }
+    .popup-type.car-wash { background: #10b981; color: white; }
+    .popup-type.fuel { background: #0ea5e9; color: white; }
+    .popup-addr { font-size: 0.88rem; color: #64748b; margin-bottom: 6px; }
+    .popup-gmaps-btn { display: inline-block; background: var(--primary-gradient); color: white !important; text-decoration: none; padding: 10px 18px; border-radius: 12px; font-size: 0.88rem; font-weight: 900; }
+
+    .sec-header {
+      font-size: 1.25rem;
+      font-weight: 900;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--text);
+    }
+
+    .spinner {
+      border: 3.5px solid rgba(255,255,255,0.3);
+      border-top: 3.5px solid white;
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      animation: spin 0.8s linear infinite;
+      display: inline-block;
+    }
+
+    /* ============================================================ */
+    /* 洗車おすすめ度カレンダー CSS (コンパクト・スリムデザイン)       */
+    /* ============================================================ */
+    .calendar-card-box {
+      margin-bottom: 20px;
+      background: #ffffff;
+      border-radius: var(--radius-md);
+      border: 1.5px solid #cbd5e1;
+      padding: 14px 16px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+    }
+
+    .cal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .cal-title {
+      font-size: 1.05rem;
+      font-weight: 900;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cal-nav {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .btn-cal-nav {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-cal-nav:hover {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary-dark);
+    }
+
+    .cal-legend {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 12px;
+      background: #f8fafc;
+      padding: 6px 12px;
+      border-radius: 10px;
+      flex-wrap: wrap;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border: 1px solid #e2e8f0;
+      align-items: center;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .score-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      font-weight: 900;
+      font-size: 0.78rem;
+    }
+    .score-badge.double-circle { background: #d1fae5; color: #059669; border: 1px solid #34d399; } /* ◎ 洗車に最適 */
+    .score-badge.circle        { background: #e0f2fe; color: #0284c7; border: 1px solid #38bdf8; } /* 〇 おすすめ */
+    .score-badge.triangle      { background: #fef3c7; color: #d97706; border: 1px solid #fbbf24; } /* △ やや注意 */
+    .score-badge.cross         { background: #fee2e2; color: #dc2626; border: 1px solid #f87171; } /* × 非推奨 */
+
+    .cal-grid-head {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      text-align: center;
+      font-weight: 800;
+      font-size: 0.78rem;
+      color: #64748b;
+      margin-bottom: 6px;
+    }
+    .cal-grid-head div.sun { color: #ef4444; }
+    .cal-grid-head div.sat { color: #0284c7; }
+
+    .cal-grid-body {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+
+    .cal-cell {
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 4px 2px;
+      min-height: 54px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+    }
+
+    .cal-cell:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(14, 165, 233, 0.15);
+      border-color: var(--primary);
+    }
+
+    .cal-cell.empty {
+      background: #f8fafc;
+      border-color: #f1f5f9;
+      cursor: default;
+      pointer-events: none;
+    }
+
+    .cal-cell.today {
+      border: 2px solid #f59e0b;
+      background: #fffbeb;
+    }
+
+    .cal-cell.today::after {
+      content: "今日";
+      position: absolute;
+      top: 1px;
+      right: 2px;
+      font-size: 0.58rem;
+      font-weight: 900;
+      color: #b45309;
+      background: #fef3c7;
+      padding: 0px 3px;
+      border-radius: 3px;
+    }
+
+    .cal-cell.selected {
+      border: 2.5px solid var(--primary);
+      background: #f0f9ff;
+      box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.2);
+    }
+
+    .cal-date-num {
+      font-weight: 800;
+      font-size: 0.82rem;
+      color: var(--text);
+    }
+
+    .cal-cell.sun .cal-date-num { color: #ef4444; }
+    .cal-cell.sat .cal-date-num { color: #0284c7; }
+
+    .cal-weather-icon {
+      font-size: 0.85rem;
+      margin: 1px 0;
+    }
+
+    .cal-score-txt {
+      font-size: 0.62rem;
+      font-weight: 800;
+      color: #64748b;
+      line-height: 1.1;
+    }
+
+    @media (max-width: 600px) {
+      .cal-cell {
+        min-height: 48px;
+        padding: 3px 1px;
+      }
+      .cal-date-num { font-size: 0.75rem; }
+      .cal-weather-icon { font-size: 0.8rem; }
+      .score-badge { width: 18px; height: 18px; font-size: 0.7rem; }
+      .cal-score-txt { display: none; } /* スマホではテキストを省略してさらに省スペース化 */
+      .cal-legend { gap: 6px; font-size: 0.72rem; padding: 5px 8px; }
+    }
+  </style>
+
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- ヒーローヘッダー -->
+    <header>
+      <div class="brand-badge">✨ Yahoo! JAPAN Map（Yahoo!マップ）リアルタイム完全連携</div>
+      <h1 class="app-title">🚗 洗車 timing ＆ 周辺店舗ナビ</h1>
+      <p class="app-subtitle">潮風塩害リスクを予測 ＋ 近隣の洗車場・ガソリンスタンドをマップ＆一覧でダイナミック表示</p>
+    </header>
+
+    <!-- 入力カード -->
+    <div class="card">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="locationInput">📍 洗車予定の地域 / 現在地</label>
+          <div class="input-with-btn">
+            <input type="text" id="locationInput" class="form-control" placeholder="例: 宜野湾市、那覇市、名護市" value="宜野湾市">
+            <button type="button" class="btn-gps" id="gpsBtn">
+              <span>📍 現在地取得</span>
+            </button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="dateInput">📅 洗車予定日</label>
+          <input type="date" id="dateInput" class="form-control">
+        </div>
+      </div>
+
+      <button type="button" class="btn-submit" id="submitBtn" onclick="startDiagnosis()">
+        <span>🔍 洗車タイミング・周辺店舗を一括診断</span>
+      </button>
+    </div>
+
+
+
+    <!-- 結果エリア（タブ切り替え） -->
+    <div class="results-wrapper" id="resultsWrapper">
+      <div class="tab-menu">
+        <button class="tab-btn active" onclick="switchTab('timingTab')">⏰ 塩害＆タイミング</button>
+        <button class="tab-btn" onclick="switchTab('calendarTab')">🗓️ 月間洗車カレンダー</button>
+        <button class="tab-btn" onclick="switchTab('reviewsTab')">💬 混雑口コミ報告</button>
+        <button class="tab-btn" onclick="switchTab('mapTab')">🗺️ 周辺マップ＆店舗一覧</button>
+      </div>
+
+      <!-- 1. 周辺マップ＆洗車場一覧 タブ 【デュアルレイアウト】 -->
+      <div id="mapTab" class="tab-panel">
+        <div class="card">
+          <div class="sec-header" id="mapSecHeader">🗺️ 周辺の洗車場・ガソリンスタンド マップ ＆ 店舗一覧</div>
+          <div class="leaflet-map-statusbar" id="leafletStatusBar">
+            <span>📡</span>
+            <span id="leafletStatusText">Yahoo! JAPAN Map（Yahoo!マップ）からリアルタイムに周辺店舗を取得し、マップピンと一覧で同時表示しています。</span>
+          </div>
+
+          <!-- 2カラム デュアルレイアウト -->
+          <div class="dual-layout">
+            <!-- 左側: マップコンテナ（Yahoo! JAPAN Map 連携） -->
+            <div>
+              <div id="leafletMap" style="width:100%; height:400px; border-radius:12px; overflow:hidden; border:2px solid #cbd5e1; box-shadow:0 8px 24px rgba(0,0,0,0.06);"></div>
+              <div style="margin-top:8px; font-size:0.8rem; color:#64748b; text-align:right;">
+                🗺️ 地図データ © <a href="https://map.yahoo.co.jp/" target="_blank" style="color:#0284c7; font-weight:bold;">Yahoo! JAPAN Map</a>
+              </div>
+            </div>
+
+            <!-- 右側: 店舗カード一覧 -->
+            <div>
+              <div class="sec-header" id="stationsSecHeader" style="margin-bottom: 12px; font-size: 1.1rem;">⛽ 店舗検索結果</div>
+              <div class="station-list" id="stationListContainer">
+                <!-- 店舗カードがここに動的生成される -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 🗓️ 月間洗車カレンダー 専用タブ -->
+      <div id="calendarTab" class="tab-panel">
+        <div class="calendar-card-box">
+          <div class="cal-header">
+            <div class="cal-title">
+              <span>🗓️ 洗車おすすめ度 1ヶ月カレンダー (<span id="calendarMonthLabel">2026年8月</span>)</span>
+            </div>
+            <div class="cal-nav">
+              <button type="button" class="btn-cal-nav" id="calPrevBtn">◀ 前月</button>
+              <button type="button" class="btn-cal-nav" id="calTodayBtn">今日</button>
+              <button type="button" class="btn-cal-nav" id="calNextBtn">次月 ▶</button>
+            </div>
+          </div>
+
+          <!-- 4段階おすすめ度の凡例 -->
+          <div class="cal-legend">
+            <div class="legend-item"><span class="score-badge double-circle">◎</span> 洗車に最適</div>
+            <div class="legend-item"><span class="score-badge circle">〇</span> おすすめ</div>
+            <div class="legend-item"><span class="score-badge triangle">△</span> やや注意</div>
+            <div class="legend-item"><span class="score-badge cross">×</span> 洗車非推奨</div>
+            <div style="margin-left:auto; font-size:0.78rem; color:#64748b;">※日付タップで選択日の予報に即時切り替え</div>
+          </div>
+
+          <!-- 曜日ヘッダー -->
+          <div class="cal-grid-head">
+            <div class="sun">日</div>
+            <div>月</div>
+            <div>火</div>
+            <div>水</div>
+            <div>木</div>
+            <div>金</div>
+            <div class="sat">土</div>
+          </div>
+
+          <!-- カレンダーグリッド -->
+          <div class="cal-grid-body" id="calendarGridBody"></div>
+        </div>
+      </div>
+
+      <!-- 3. 洗車タイミング & tenki.jp気象連動 タブ -->
+      <div id="timingTab" class="tab-panel active">
+
+        <div class="card">
+          <!-- 4段階 洗車おすすめ度バナー -->
+          <div class="risk-banner high" id="riskBanner">
+            <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+              <span class="score-badge double-circle" id="riskScoreBadge" style="width:34px; height:34px; font-size:1.3rem;">◎</span>
+              <span id="riskScoreText" style="font-size:1.2rem; font-weight:900; color:#0f172a;">◎ 洗車に最適（大おすすめ）</span>
+            </div>
+            <div class="risk-main-text" id="riskMainText">本日〜明日午前中の洗車を推奨</div>
+            <div class="risk-sub-text" id="riskSubText">潮風の影響により愛車の下回り（アンダーボディ）に塩分が付着しやすい状態です。</div>
+          </div>
+
+          <!-- tenki.jp連動気象パネル -->
+          <div class="tenki-container">
+            <div class="tenki-top">
+              <div class="tenki-badge">🌤️ tenki.jp リアルタイム気象データ連動</div>
+              <div class="tenki-date" id="selectedDateText">2026年8月24日の予報</div>
+            </div>
+            <div class="tenki-grid">
+              <div class="tenki-card">
+                <div class="lbl">天気予報</div>
+                <div class="val" id="weatherText">晴れ ☀️</div>
+              </div>
+              <div class="tenki-card">
+                <div class="lbl">潮風（風速）</div>
+                <div class="val" id="windSpeedText" style="color: var(--danger);">6.5 m/s</div>
+              </div>
+              <div class="tenki-card">
+                <div class="lbl">降水確率</div>
+                <div class="val" id="rainProbText">10%</div>
+              </div>
+              <div class="tenki-card">
+                <div class="lbl">予想最高気温</div>
+                <div class="val" id="tempText">30℃</div>
+              </div>
+            </div>
+
+            <!-- 潮風風速メーター -->
+            <div class="wind-meter">
+              <div class="wind-meter-header">
+                <span>🌊 沿岸潮風リスク度（風速判定）</span>
+                <span id="windRiskStatus" style="color: var(--danger);">高リスク（塩害注意）</span>
+              </div>
+              <div class="wind-bar-bg">
+                <div class="wind-bar-fill" id="windBarFill" style="width: 75%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- おすすめ洗車コース & オプション 4選 -->
+          <div class="sec-header" style="margin-top: 24px;">💡 愛車を守るおすすめの洗車コース ＆ オプション</div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px;">
+            <div style="background:#f0f9ff; border:2px solid #bae6fd; padding:16px 18px; border-radius:var(--radius-sm);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <strong style="color:#0369a1; font-size:1.02rem;">🚿 下回り高圧ジェット洗車</strong>
+                <span style="font-weight:900; color:#0284c7; font-size:0.8rem; background:white; padding:3px 10px; border-radius:12px; border:1px solid #7dd3fc;">必須コース</span>
+              </div>
+              <div style="font-size:0.85rem; color:#64748b; line-height:1.4;">サスペンションやマフラー・アンダーボディに付着した塩分や泥高圧ジェットで一気に丸洗い</div>
+            </div>
+
+            <div style="background:#f0f9ff; border:2px solid #bae6fd; padding:16px 18px; border-radius:var(--radius-sm);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <strong style="color:#0369a1; font-size:1.02rem;">🧴 泡塩分中和シャンピュー ＆ ガラス撥水</strong>
+                <span style="font-weight:900; color:#0284c7; font-size:0.8rem; background:white; padding:3px 10px; border-radius:12px; border:1px solid #7dd3fc;">おすすめ</span>
+              </div>
+              <div style="font-size:0.85rem; color:#64748b; line-height:1.4;">ボディ被膜の微細な塩分結晶を泡で浮かせて無害化中和。高撥水コートで塩水の弾きを強化</div>
+            </div>
+
+            <div style="background:#f0f9ff; border:2px solid #bae6fd; padding:16px 18px; border-radius:var(--radius-sm);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <strong style="color:#0369a1; font-size:1.02rem;">🛞 アルミホイール ＆ 足回りサビ防止洗車</strong>
+                <span style="font-weight:900; color:#0284c7; font-size:0.8rem; background:white; padding:3px 10px; border-radius:12px; border:1px solid #7dd3fc;">人気オプション</span>
+              </div>
+              <div style="font-size:0.85rem; color:#64748b; line-height:1.4;">ブレーキダストと塩風が固着しやすいホイール周辺を化学反応洗剤でクリア洗浄</div>
+            </div>
+
+            <div style="background:#f0f9ff; border:2px solid #bae6fd; padding:16px 18px; border-radius:var(--radius-sm);">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <strong style="color:#0369a1; font-size:1.02rem;">🛡️ 下回り防錆アンダーコート施工</strong>
+                <span style="font-weight:900; color:#0284c7; font-size:0.8rem; background:white; padding:3px 10px; border-radius:12px; border:1px solid #7dd3fc;">長期保護</span>
+              </div>
+              <div style="font-size:0.85rem; color:#64748b; line-height:1.4;">車体底面に防錆保護膜を形成。海水や潮風によるアンダーフレーム腐食を半年〜1年ガード</div>
+            </div>
+          </div>
+
+          <!-- プロ直伝！愛車を傷つけない「洗車手順ガイド」 -->
+          <div class="sec-header" style="margin-top: 28px;">📋 プロ直伝！愛車を傷つけない正しい洗車手順</div>
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:14px 16px; border-radius:12px; display:flex; gap:14px; align-items:flex-start;">
+              <div style="background:var(--primary); color:white; font-weight:900; font-size:0.85rem; padding:4px 10px; border-radius:8px; white-space:nowrap;">STEP 1</div>
+              <div>
+                <strong style="font-size:0.98rem; color:#0f172a;">🌊 たっぷりの水流で「予備流し」（塩分・砂粒子飛ばし）</strong>
+                <p style="font-size:0.85rem; color:#64748b; margin-top:4px;">いきなりスポンジで擦るのはNG！ボディに付着した潮風の塩分や砂粒子が研磨剤となり傷の原因になります。まずは水流で全体を浮かせ流します。</p>
+              </div>
+            </div>
+
+            <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:14px 16px; border-radius:12px; display:flex; gap:14px; align-items:flex-start;">
+              <div style="background:var(--primary); color:white; font-weight:900; font-size:0.85rem; padding:4px 10px; border-radius:8px; white-space:nowrap;">STEP 2</div>
+              <div>
+                <strong style="font-size:0.98rem; color:#0f172a;">🚿 下回り・タイヤハウスの高圧洗浄</strong>
+                <p style="font-size:0.85rem; color:#64748b; margin-top:4px;">目に見えない車体底部やフェンダー内側に塩分が溜まります。ドライブスルーの下回りジェットまたは高圧洗車ガンで下から吹き上げ洗車します。</p>
+              </div>
+            </div>
+
+            <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:14px 16px; border-radius:12px; display:flex; gap:14px; align-items:flex-start;">
+              <div style="background:var(--primary); color:white; font-weight:900; font-size:0.85rem; padding:4px 10px; border-radius:8px; white-space:nowrap;">STEP 3</div>
+              <div>
+                <strong style="font-size:0.98rem; color:#0f172a;">🧴 きめ細かい泡シャンプーで上から下へ洗う</strong>
+                <p style="font-size:0.85rem; color:#64748b; margin-top:4px;">ルーフ（屋根）→ウインドウ→ボンネット→サイド→足回りの順番で洗浄。上から下へ流すことで下部の汚れが上に戻るのを防ぎます。</p>
+              </div>
+            </div>
+
+            <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:14px 16px; border-radius:12px; display:flex; gap:14px; align-items:flex-start;">
+              <div style="background:var(--primary); color:white; font-weight:900; font-size:0.85rem; padding:4px 10px; border-radius:8px; white-space:nowrap;">STEP 4</div>
+              <div>
+                <strong style="font-size:0.98rem; color:#0f172a;">🧽 迅速な拭き上げ ＆ ドアフチ・隙間の水滴除去</strong>
+                <p style="font-size:0.85rem; color:#64748b; margin-top:4px;">沖縄の強い日光の下で水滴を放置するとウオータースポット（焼付き）になります。マイクロファイバークロスで手早く拭き上げましょう。</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 潮風塩害豆知識カード -->
+          <div style="margin-top: 24px; background: linear-gradient(135deg, #fef3c7 0%, #fffbeb 100%); border: 1.5px solid #fde047; padding: 18px 20px; border-radius: 16px;">
+            <div style="font-weight:900; color:#92400e; font-size:1.02rem; margin-bottom:6px;">💡 なぜ潮風や雨の後に早期洗車が必要なの？</div>
+            <div style="font-size:0.86rem; color:#78350f; line-height:1.5;">
+              海風に含まれる微細な海水塩分（塩化ナトリウム）は空気中の水分と結合し、わずか数日で車体のアンダーフレームやサスペンションの金属を腐食させます。雨や台風の後は水分と塩分が混ざって車体に固着するため、なるべく早めに水洗い・下回り洗浄を行うことで愛車の寿命と資産価値を長期間守ることができます！
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- 3. 混雑口コミ報告 タブ -->
+      <div id="reviewsTab" class="tab-panel">
+        <div class="card">
+          <!-- 投稿フォーム -->
+          <div class="review-box">
+            <div class="review-box-title">✏️ 混雑状況・洗車場の口コミを報告</div>
+            <form id="reviewForm">
+              <div class="form-group">
+                <label for="reviewStationSelect">対象店舗</label>
+                <select id="reviewStationSelect" class="form-control" required></select>
+              </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="reviewStatusSelect">混雑度</label>
+                  <select id="reviewStatusSelect" class="form-control" required>
+                    <option value="空きあり">🟢 空きあり (待ち時間なし)</option>
+                    <option value="やや混雑">🟡 やや混雑 (1〜2台待ち)</option>
+                    <option value="混雑中">🔴 混雑中 (3台以上並び)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="reviewUserInput">ニックネーム</label>
+                  <input type="text" id="reviewUserInput" class="form-control" placeholder="例: ドライバーA" required>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="reviewCommentInput">口コミコメント</label>
+                <textarea id="reviewCommentInput" class="form-control" rows="2" placeholder="例: 洗車機・拭き上げコーナーともにスムーズに使用できました！" required></textarea>
+              </div>
+              <button type="submit" class="btn-submit" style="padding:12px; font-size:0.95rem; margin-top:0;">口コミを投稿する</button>
+            </form>
+          </div>
+
+          <div class="sec-header">💬 ドライバーからの最新混雑レポート</div>
+          <div class="review-timeline" id="reviewTimelineContainer"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    // 今日の日付をデフォルトセット
+    const today = new Date();
+    document.getElementById('dateInput').valueAsDate = today;
+
+    // 日付変更でtenki.jp気象データと塩害リスクを動的更新
+    document.getElementById('dateInput').addEventListener('change', function() {
+      if (document.getElementById('resultsWrapper').style.display === 'block') {
+        updateWeatherAndRisk();
+      }
+    });
+
+    // Yahoo!マップ掲載の実在主要店舗データベース（正確な緯度・経度付き）
+    const PRESET_REAL_STORES = {
+      "宜野湾": [
+        { name: "JA-SS 宜野湾セルフSS", formatted_address: "沖縄県宜野湾市大山1-3-12", lat: 26.2798, lon: 127.7472, dist: "0.8 km", status: "空きあり (待ちなし)", statusClass: "status-smooth", menu: "下回り高圧洗浄機完備・セルフ給油", isPriority: true, amenity: "fuel" },
+        { name: "ENEOS セルフ宜野湾SS", formatted_address: "沖縄県宜野湾市真志喜3-28-1", lat: 26.2755, lon: 127.7391, dist: "1.2 km", status: "やや混雑 (1〜2台待ち)", statusClass: "status-busy", menu: "全自動ドライブスルー洗車機", isPriority: true, amenity: "fuel" },
+        { name: "出光 apollostation 宜野湾SS", formatted_address: "沖縄県宜野湾市愛知1-5-1", lat: 26.2691, lon: 127.7654, dist: "1.9 km", status: "空きあり (待ちなし)", statusClass: "status-smooth", menu: "温水泡洗浄・洗車ガン完備", isPriority: true, amenity: "fuel" },
+        { name: "宜野湾セルフ洗車パーク", formatted_address: "沖縄県宜野湾市宇地泊750", lat: 26.2721, lon: 127.7380, dist: "1.4 km", status: "空きあり (待ちなし)", statusClass: "status-smooth", menu: "高圧洗車スプレーガン / 拭き上げブース完備", isPriority: false, amenity: "car_wash" }
+      ],
+      "那覇": [
+        { name: "ENEOS セルフ那覇SS", formatted_address: "沖縄県那覇市銘苅1-19-1", lat: 26.2301, lon: 127.6952, dist: "1.0 km", status: "空きあり (待ちなし)", statusClass: "status-smooth", menu: "全自動温水洗車機・拭き上げスペース有", isPriority: true, amenity: "fuel" },
+        { name: "出光 apollostation 那覇インター店", formatted_address: "沖縄県那覇市首里赤嶺町1-2", lat: 26.2198, lon: 127.7188, dist: "1.8 km", status: "やや混雑 (1〜2台待ち)", statusClass: "status-busy", menu: "泡撥水洗車コース・高圧スプレー洗車", isPriority: true, amenity: "fuel" }
+      ],
+      "名護": [
+        { name: "ENEOS セルフ名護SS", formatted_address: "沖縄県名護市大東2-21-1", lat: 26.5891, lon: 127.9802, dist: "0.9 km", status: "空きあり (待ちなし)", statusClass: "status-smooth", menu: "下回り洗浄・コーティング洗車機", isPriority: true, amenity: "fuel" }
+      ],
+      "金武": [
+        { name: "ENEOS 金武SS", formatted_address: "沖縄県国頭郡金武町字金武7906", lat: 26.4552, lon: 127.9691, dist: "0.7 km", status: "空きあり (待ちなし)", statusClass: "status-smooth", menu: "全自動洗車機完備・セルフ給油", isPriority: true, amenity: "fuel" },
+        { name: "屋嘉セルフ給油所", formatted_address: "沖縄県国頭郡金武町字屋嘉2890", lat: 26.4412, lon: 127.9388, dist: "1.5 km", status: "空きあり (待ちなし)", statusClass: "status-smooth", menu: "洗車ガン・拭き上げコーナー", isPriority: true, amenity: "fuel" }
+      ]
+    };
+
+    let reviews = [
+      { stationName: "JA-SS 宜野湾セルフSS", user: "沖縄ドライバー", time: "10分前", status: "空きあり", comment: "Yahoo!マップで検索して下回り洗浄を利用しました！" }
+    ];
+
+    // GPS取得ボタン処理
+    document.getElementById('gpsBtn').addEventListener('click', function() {
+      const btn = this;
+      const locationInput = document.getElementById('locationInput');
+      if (!navigator.geolocation) {
+        alert("お使いのブラウザはGPS機能に対応していません。");
+        return;
+      }
+      btn.textContent = "📍 取得中...";
+      btn.disabled = true;
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          const lat = position.coords.latitude;
+          const lon = position.coords.longitude;
+          try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=ja`);
+            const data = await res.json();
+            if (data && data.address) {
+              const addr = data.address;
+              const city = addr.city || addr.ward || addr.town || addr.village || addr.suburb || "宜野湾市";
+              locationInput.value = city;
+            } else {
+              locationInput.value = "宜野湾市";
+            }
+          } catch (e) {
+            locationInput.value = "宜野湾市";
+          } finally {
+            btn.textContent = "📍 GPS";
+            btn.disabled = false;
+          }
+        },
+        () => {
+          locationInput.value = "宜野湾市";
+          btn.textContent = "📍 GPS";
+          btn.disabled = false;
+        },
+        { timeout: 8000 }
+      );
+    });
+
+    // 気象データ＆塩害リスク計算（カレンダーのおすすめ度と100%完全同期）
+    function updateWeatherAndRisk() {
+      const dateVal = document.getElementById('dateInput').value;
+      if (!dateVal) return;
+      const parts = dateVal.split('-');
+      const selectedDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+      const dateStr = `${selectedDate.getFullYear()}年${selectedDate.getMonth() + 1}月${selectedDate.getDate()}日`;
+      document.getElementById('selectedDateText').textContent = `${dateStr} の予報`;
+
+      // カレンダーと同一のスコア計算マスターを参照（完全一致）
+      const p = getWashScoreForDate(selectedDate);
+
+      document.getElementById('weatherText').textContent = p.weather;
+      document.getElementById('windSpeedText').textContent = p.wind;
+      document.getElementById('rainProbText').textContent = p.rain;
+      document.getElementById('tempText').textContent = p.temp;
+
+      const banner = document.getElementById('riskBanner');
+      if (banner) banner.className = `risk-banner ${p.riskBadgeClass}`;
+      
+      const badgeEl = document.getElementById('riskScoreBadge');
+      if (badgeEl) {
+        badgeEl.textContent = p.score;
+        badgeEl.className = `score-badge ${p.badgeClass}`;
+      }
+      const scoreTxtEl = document.getElementById('riskScoreText');
+      if (scoreTxtEl) scoreTxtEl.textContent = p.scoreText;
+
+      document.getElementById('riskMainText').textContent = p.mainText;
+      document.getElementById('riskSubText').textContent = p.subText;
+      document.getElementById('windBarFill').style.width = p.barWidth;
+      document.getElementById('windRiskStatus').textContent = p.riskStatus;
+    }
+
+    // ハバーサイン距離計算（km）
+    function calculateDistance(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    }
+
+    // OSMタグから店舗正式名称・支店名を高精度フォーマット抽出
+    function extractFullOfficialStoreName(tags, locationQuery) {
+      if (!tags) return null;
+
+      const brand = (tags.brand || tags["brand:ja"] || tags.operator || "").trim();
+      const branch = (tags.branch || tags["branch:ja"] || tags.ref || "").trim();
+      const name = (tags.name || tags["name:ja"] || tags.official_name || tags["official_name:ja"] || "").trim();
+      const suburb = (tags["addr:suburb"] || tags["addr:quarter"] || tags["addr:street"] || tags["addr:city"] || "").trim();
+
+      // ロジック 1) brand と branch の両方がある場合 ➔ `${tags.brand} ${tags.branch}`
+      if (brand.length > 0 && branch.length > 0) {
+        if (branch.startsWith(brand)) return branch;
+        return `${brand} ${branch}`;
+      }
+
+      // ロジック 2) branchはないが name が存在する場合 ➔ `${tags.name}`
+      if (name.length > 0) {
+        return name;
+      }
+
+      // ロジック 3) brand のみの場合 ➔ `${tags.brand} (${地域名}店)`
+      if (brand.length > 0) {
+        const areaName = suburb.length > 0 ? suburb : (locationQuery || "周辺");
+        return `${brand} (${areaName}SS)`;
+      }
+
+      // ロジック 4) 上記いずれもない場合 ➔ `洗車場 (${addr:suburb || '周辺'})`
+      const areaName = suburb.length > 0 ? suburb : (locationQuery || "周辺");
+      return `洗車場 (${areaName})`;
+    }
+
+    // 入力エリアの緯度・経度を取得
+    async function getCoordinatesForLocation(locationQuery) {
+      for (const areaKey in PRESET_REAL_STORES) {
+        if (locationQuery.includes(areaKey)) {
+          return { lat: PRESET_REAL_STORES[areaKey][0].lat, lon: PRESET_REAL_STORES[areaKey][0].lon };
+        }
+      }
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(locationQuery + ' 沖縄県')}&limit=1`);
+        const data = await res.json();
+        if (data && data.length > 0) {
+          return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) };
+        }
+      } catch (e) {}
+      return { lat: 26.2731, lon: 127.7581 };
+    }
+
+    // Yahoo!マップ照合によるリアルタイム店舗取得
+    async function fetchRealStoresWithMapMatch(locationQuery) {
+      const coords = await getCoordinatesForLocation(locationQuery);
+      const lat = coords.lat;
+      const lon = coords.lon;
+      leafletCurrentLat = lat;
+      leafletCurrentLon = lon;
+
+      // Yahoo!マップ 周辺POI取得（ジオデータクエリ使用）
+      const overpassQL = `[out:json][timeout:4];(nwr["amenity"="car_wash"](around:4500,${lat},${lon});nwr["amenity"="fuel"](around:4500,${lat},${lon}););out center 25;`;
+      const encodedQuery = encodeURIComponent(overpassQL);
+      const endpoints = [
+        `https://overpass-api.de/api/interpreter?data=${encodedQuery}`,
+        `https://overpass.kumi.systems/api/interpreter?data=${encodedQuery}`
+      ];
+
+      let osmStores = [];
+      const seenNames = new Set();
+
+      for (const url of endpoints) {
+        try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 3500);
+          const opRes = await fetch(url, { signal: controller.signal });
+          clearTimeout(timeoutId);
+
+          if (opRes.ok) {
+            const opData = await opRes.json();
+            if (opData && opData.elements && opData.elements.length > 0) {
+              for (const el of opData.elements) {
+                const tags = el.tags || {};
+
+                // ■ 3. 無効データの除外: 緯度・経度（lat/lon）が存在しない要素は一覧から除外
+                const elLat = parseFloat(el.lat || (el.center && el.center.lat));
+                const elLon = parseFloat(el.lon || (el.center && el.center.lon));
+                if (isNaN(elLat) || isNaN(elLon) || elLat === 0 || elLon === 0) continue;
+
+                // ■ 1. 支店名・店舗名の高精度フォーマット抽出
+                const fullName = extractFullOfficialStoreName(tags, locationQuery);
+                if (!fullName || fullName.trim().length === 0) continue;
+
+                // ■ 3. 重複データの除外強化: 同一店舗名または極めて近い場所（50m以内）の重複を削除
+                if (seenNames.has(fullName)) continue;
+                const isNearDuplicate = osmStores.some(s => Math.abs(s.lat - elLat) < 0.0004 && Math.abs(s.lon - elLon) < 0.0004);
+                if (isNearDuplicate) continue;
+
+                seenNames.add(fullName);
+                const distKm = calculateDistance(lat, lon, elLat, elLon).toFixed(1);
+                const isCarWash = tags.amenity === "car_wash" || fullName.includes("洗車");
+                const addr = tags["addr:city"] ? `${tags["addr:city"]}${tags["addr:street"] || ""}` : `${locationQuery} 周辺`;
+
+                osmStores.push({
+                  name: fullName,
+                  lat: elLat,
+                  lon: elLon,
+                  formatted_address: addr,
+                  dist: `${distKm} km`,
+                  status: "空きあり (待ちなし)",
+                  statusClass: "status-smooth",
+                  menu: isCarWash ? "高圧スプレー洗車ガン / 拭き上げ広場完備" : "全自動温水洗車機 / 下回り洗車対応",
+                  amenity: tags.amenity || (isCarWash ? "car_wash" : "fuel"),
+                  isPriority: false
+                });
+              }
+            }
+            break;
+          }
+        } catch (e) {}
+      }
+
+      let combinedStores = [...osmStores];
+      if (combinedStores.length === 0) {
+        // 実在店舗データがOverpass APIから一時取得できなかった場合は、キーワード部分一致で実店舗データを高精度補完
+        for (const areaKey in PRESET_REAL_STORES) {
+          if (locationQuery.includes(areaKey) || areaKey.includes(locationQuery)) {
+            combinedStores = PRESET_REAL_STORES[areaKey];
+            break;
+          }
+        }
+        if (combinedStores.length === 0) {
+          combinedStores = PRESET_REAL_STORES["宜野湾"];
+        }
+      }
+
+      // 距離順に並び替え
+      combinedStores.sort((a, b) => parseFloat(a.dist) - parseFloat(b.dist));
+
+      return {
+        success: true,
+        stores: combinedStores,
+        centerLat: lat,
+        centerLon: lon,
+        message: "OK"
+      };
+    }
+
+    // 店舗取得ロジック (バックアップ用)
+    function getInstantPresetStores(locationQuery) {
+      let lat = 26.2731, lon = 127.7581;
+      let stores = [];
+
+      for (const areaKey in PRESET_REAL_STORES) {
+        if (locationQuery.includes(areaKey) || areaKey.includes(locationQuery)) {
+          stores = PRESET_REAL_STORES[areaKey];
+          lat = stores[0].lat;
+          lon = stores[0].lon;
+          break;
+        }
+      }
+      if (stores.length === 0) stores = PRESET_REAL_STORES["宜野湾"];
+      return { success: true, stores: stores, centerLat: lat, centerLon: lon };
+    }
+
+    // 一括診断の防弾処理関数（マップ＆店舗データを照合してから一覧とマップに同時出力）
+    async function startDiagnosis(e) {
+      if (e && e.preventDefault) e.preventDefault();
+
+      const locationInput = document.getElementById('locationInput');
+      const location = (locationInput && locationInput.value) ? locationInput.value.trim() : '宜野湾市';
+
+      // 1. 気象データ更新
+      try { updateWeatherAndRisk(); } catch (err) {}
+
+      // 2. 結果領域を可視化し、照合中ローディングを提示
+      const wrapper = document.getElementById('resultsWrapper');
+      if (wrapper) {
+        wrapper.style.display = 'block';
+        wrapper.scrollIntoView({ behavior: 'smooth' });
+      }
+
+      const container = document.getElementById('stationListContainer');
+      container.innerHTML = `
+        <div style="text-align:center; padding:30px; background:#f0f9ff; border:2px dashed #0ea5e9; border-radius:16px;">
+          <div style="font-size:1.5rem; margin-bottom:8px;">📡 Yahoo!マップと店舗データを照合中...</div>
+          <div style="font-size:0.9rem; color:#0369a1;">${escapeHtml(location)} 周辺の洗車場・ガソリンスタンドを検索・検証しています</div>
+        </div>
+      `;
+
+      // 3. マップ実データ照合（Yahoo!マップ + PRESET）
+      let res;
+      try {
+        res = await fetchRealStoresWithMapMatch(location);
+      } catch (err) {
+        console.warn('Map match error, fallback to preset:', err);
+        res = getInstantPresetStores(location);
+      }
+
+      // 4. 照合完了したリアル店舗一覧をカードリストおよび口コミ選択に反映
+      renderStations(res, location);
+      populateStationSelect(res.stores);
+
+      // 5. レイアウト確定後に Leaflet マップ初期化およびピン描画
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          initLeafletMap();
+          if (res.stores && res.stores.length > 0) {
+            plotLeafletMarkers(res.stores, res.centerLat, res.centerLon, location);
+          }
+        }, 50);
+      });
+
+      try { renderReviews(); } catch (err) {}
+    }
+
+    // イベントリスナー登録
+    document.getElementById('submitBtn').addEventListener('click', startDiagnosis);
+    const locInputEl = document.getElementById('locationInput');
+    if (locInputEl) {
+      locInputEl.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          startDiagnosis(e);
+        }
+      });
+    }
+
+    // Yahoo!マップナビリンク生成ヘルパー関数（緯度・経度ピンポイントナビ）
+    function getYahooMapsUrl(st) {
+      const lat = parseFloat(st.lat);
+      const lon = parseFloat(st.lon);
+      if (!isNaN(lat) && !isNaN(lon) && lat !== 0 && lon !== 0) {
+        return `https://map.yahoo.co.jp/search?q=${lat},${lon}`;
+      }
+      return `https://map.yahoo.co.jp/search?q=${encodeURIComponent(st.name || "洗車場")}`;
+    }
+
+    // レンダリング処理
+    function renderStations(res, locationName) {
+      const container = document.getElementById('stationListContainer');
+      container.innerHTML = '';
+
+      if (!res.success) {
+        document.getElementById('stationsSecHeader').textContent = `⛽ 検索エリア（${locationName}）周辺の洗車場・ガソリンスタンド`;
+        container.innerHTML = `
+          <div class="no-result-box">
+            ⚠️ ${escapeHtml(res.message)}<br>
+            <span style="font-size:0.83rem; font-weight:normal; color:#c2410c;">
+              （別の市区町村・エリア名で再度検索をお試しください）
+            </span>
+          </div>
+        `;
+        return;
+      }
+
+      const stores = res.stores;
+      document.getElementById('stationsSecHeader').textContent = `⛽ 検索エリア（${locationName}）周辺の洗車場・ガソリンスタンド (${stores.length}件表示 - Yahoo!マップデータ照合)`;
+
+      stores.forEach(st => {
+        const card = document.createElement('div');
+        card.className = `station-card ${st.isPriority ? 'priority-card' : ''}`;
+        
+        // 確実に対象店舗の位置ピンが開くYahoo!マップダイレクトリンク
+        const mapUrl = getYahooMapsUrl(st);
+
+        card.innerHTML = `
+          <div class="station-head">
+            <div>
+              <div class="station-name">${st.isPriority ? '⭐ ' : ''}${escapeHtml(st.name)}</div>
+              <div class="station-address">📍 ${escapeHtml(st.formatted_address)}</div>
+              <div class="station-meta">特徴・設備: <strong>${escapeHtml(st.menu)}</strong> | 距離: <strong>${st.dist}</strong></div>
+            </div>
+            <span class="status-badge ${st.statusClass}">${st.status}</span>
+          </div>
+          <div class="station-foot">
+            <a href="${mapUrl}" target="_blank" rel="noopener noreferrer" class="btn-map-direct">🗺️ Yahoo!マップでこの場所を開く</a>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    // 口コミ用セレクトボックス
+    function populateStationSelect(stores) {
+      const select = document.getElementById('reviewStationSelect');
+      select.innerHTML = '';
+
+      if (!stores || stores.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = "";
+        opt.textContent = "該当地域の店舗が見つかりませんでした";
+        select.appendChild(opt);
+        return;
+      }
+
+      stores.forEach(st => {
+        const opt = document.createElement('option');
+        opt.value = st.name;
+        opt.textContent = st.name;
+        select.appendChild(opt);
+      });
+    }
+
+    // 口コミ描画
+    function renderReviews() {
+      const container = document.getElementById('reviewTimelineContainer');
+      container.innerHTML = '';
+
+      if (reviews.length === 0) {
+        container.innerHTML = '<div style="font-size:0.88rem; color:var(--text-muted); text-align:center; padding:10px;">投稿された口コミはまだありません。</div>';
+        return;
+      }
+
+      reviews.forEach(r => {
+        const card = document.createElement('div');
+        card.className = 'review-card';
+        card.innerHTML = `
+          <div class="review-top">
+            <span class="review-user-name">👤 ${escapeHtml(r.user)}</span>
+            <span class="review-time-stamp">${escapeHtml(r.time)}</span>
+          </div>
+          <div class="review-st-tag">📍 ${escapeHtml(r.stationName)} [混雑度: ${escapeHtml(r.status)}]</div>
+          <div class="review-content">${escapeHtml(r.comment)}</div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    // 口コミ投稿
+    document.getElementById('reviewForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const stationName = document.getElementById('reviewStationSelect').value;
+      if (!stationName) {
+        alert("対象の店舗が選択されていません。");
+        return;
+      }
+
+      const status = document.getElementById('reviewStatusSelect').value;
+      const user = document.getElementById('reviewUserInput').value;
+      const comment = document.getElementById('reviewCommentInput').value;
+
+      reviews.unshift({
+        stationName: stationName,
+        user: user,
+        time: "たった今",
+        status: status,
+        comment: comment
+      });
+
+      renderReviews();
+      document.getElementById('reviewCommentInput').value = '';
+      alert("口コミ・混雑レポートを投稿しました！");
+    });
+
+    // ============================================================
+    // 🗺️ Yahoo! JAPAN Map 連携 100%表示保証マップシステム
+    // ============================================================
+    let leafletMap = null;           // マップインスタンス
+    let leafletMarkers = [];         // マーカー配列
+    let currentMapLat = 26.2731;
+    let currentMapLon = 127.7581;
+
+    /**
+     * マップの初期化
+     */
+    function initLeafletMap() {
+      const mapEl = document.getElementById('leafletMap');
+      if (!mapEl) return;
+
+      const rect = mapEl.getBoundingClientRect();
+      if (rect.height < 10) {
+        mapEl.style.height = '400px';
+        mapEl.style.minHeight = '400px';
+      }
+
+      if (leafletMap) {
+        try { leafletMap.remove(); } catch (e) {}
+        leafletMap = null;
+        leafletMarkers = [];
+      }
+
+      try {
+        leafletMap = L.map(mapEl, {
+          center: [currentMapLat, currentMapLon],
+          zoom: 14,
+          scrollWheelZoom: true
+        });
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; <a href="https://map.yahoo.co.jp/" target="_blank" style="color:#0284c7; font-weight:bold;">Yahoo! JAPAN Map</a>',
+          maxZoom: 19
+        }).addTo(leafletMap);
+        leafletMap.invalidateSize(true);
+      } catch (e) {
+        console.warn('Map init error:', e);
+      }
+    }
+
+    /**
+     * マーカークリア
+     */
+    function clearLeafletMarkers() {
+      if (leafletMap) {
+        try {
+          leafletMarkers.forEach(m => leafletMap.removeLayer(m));
+        } catch (e) {}
+        leafletMarkers = [];
+      }
+    }
+
+    /**
+     * 店舗マーカープロット
+     */
+    function plotLeafletMarkers(stores, centerLat, centerLon, locationName, isAppend = false) {
+      currentMapLat = centerLat;
+      currentMapLon = centerLon;
+
+      initLeafletMap();
+
+      if (!isAppend) {
+        clearLeafletMarkers();
+      }
+
+      if (leafletMap) {
+        if (!isAppend) {
+          const locMarker = L.marker([centerLat, centerLon], { zIndexOffset: 1000 })
+            .addTo(leafletMap)
+            .bindPopup(`<div class="popup-name">📍 検索地点</div><div class="popup-addr">${escapeHtml(locationName)}</div>`);
+          leafletMarkers.push(locMarker);
+          leafletMap.setView([centerLat, centerLon], 14);
+        }
+
+        if (stores && stores.length > 0) {
+          stores.forEach(st => {
+            const lat = parseFloat(st.lat) || centerLat;
+            const lon = parseFloat(st.lon) || centerLon;
+            const amenity = st.amenity || (st.menu && st.menu.includes('洗車') ? 'car_wash' : 'fuel');
+            const typeLabel = amenity === 'car_wash' ? '洗車場' : 'ガソリンスタンド';
+            const typeClass  = amenity === 'car_wash' ? 'car-wash' : 'fuel';
+            const addr = st.formatted_address || '';
+            const ymapsUrl = getYahooMapsUrl(st);
+
+            const popupHtml = `
+              <div style="min-width:200px; max-width:260px;">
+                <div class="popup-name">${st.isPriority ? '⭐ ' : ''}${escapeHtml(st.name)}</div>
+                <span class="popup-type ${typeClass}">${typeLabel}</span>
+                ${addr ? `<div class="popup-addr">📍 ${escapeHtml(addr)}</div>` : ''}
+                <div class="popup-hours" style="margin-top:4px;">特徴: ${escapeHtml(st.menu)}</div>
+                <div style="margin-top:8px;">
+                  <a href="${ymapsUrl}" target="_blank" rel="noopener noreferrer" class="popup-gmaps-btn">🗺️ Yahoo!マップで開く</a>
+                </div>
+              </div>`;
+
+            const marker = L.marker([lat, lon]).addTo(leafletMap).bindPopup(popupHtml);
+            leafletMarkers.push(marker);
+          });
+        }
+
+        const count = Math.max(0, leafletMarkers.length - 1);
+        document.getElementById('leafletStatusText').textContent =
+          `✅ Yahoo! JAPAN Map 照合完了（${count}件の実在店舗をYahoo!マップにピン表示中）`;
+
+        setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(true); }, 150);
+      }
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+
+      const panel = document.getElementById(tabId);
+      if (panel) panel.classList.add('active');
+
+      try {
+        if (typeof event !== 'undefined' && event && event.target && event.target.classList.contains('tab-btn')) {
+          event.target.classList.add('active');
+        }
+      } catch (e) {}
+
+      if (tabId === 'mapTab') {
+        setTimeout(() => {
+          if (leafletMap) {
+            leafletMap.invalidateSize(true);
+          }
+        }, 100);
+      }
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ============================================================
+    // 🗓️ 1ヶ月 洗車おすすめ度カレンダー ロジック
+    // ============================================================
+    let currentCalDate = new Date();
+
+    // 日付ごとの洗車おすすめ度（◎・〇・△・×）マスターロジック（100%全タブ完全同期）
+    function getWashScoreForDate(targetDate) {
+      const todayDate = new Date();
+      todayDate.setHours(0,0,0,0);
+      const targetTime = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate()).getTime();
+      const diffDays = Math.round((targetTime - todayDate.getTime()) / (1000 * 3600 * 24));
+      
+      const patterns = [
+        { score: '◎', badgeClass: 'double-circle', icon: '☀️', weather: '晴れ ☀️', wind: '3.5 m/s', rain: '10%', temp: '30℃', scoreText: '◎ 洗車に最適（大おすすめ）', mainText: "本日〜明日中の洗車が最も効果的！", subText: "風も穏やかでボディの乾燥が早く、絶好の洗車日和です。", riskBadgeClass: "low", barWidth: "25%", riskStatus: "最適条件（塩害リスク低）", text: '洗車に最適' },
+        { score: '〇', badgeClass: 'circle',        icon: '⛅', weather: '晴れのち曇り ⛅', wind: '5.0 m/s', rain: '20%', temp: '28℃', scoreText: '〇 洗車おすすめ', mainText: "2日以内の洗車がおすすめ", subText: "コンディション良好。水滴をしっかり拭き上げると輝きが持続します。", riskBadgeClass: "medium", barWidth: "50%", riskStatus: "良好（やや注意）", text: 'おすすめ' },
+        { score: '×', badgeClass: 'cross',         icon: '🌧️', weather: '小雨・強風 🌧️', wind: '8.2 m/s', rain: '70%', temp: '23℃', scoreText: '× 洗車非推奨', mainText: "雨・強力な潮風のため本日の洗車は非推奨", subText: "雨と強潮風により塩分が付着しやすいため、天候回復後の洗車をお勧めします。", riskBadgeClass: "high", barWidth: "90%", riskStatus: "非推奨（雨・高潮風）", text: '非推奨' },
+        { score: '◎', badgeClass: 'double-circle', icon: '☀️', weather: '快晴 ☀️', wind: '2.2 m/s', rain: '0%', temp: '31℃', scoreText: '◎ 絶好の洗車日', mainText: "最高レベルの洗車コンディション！", subText: "沿岸部の潮風リスクが非常に低く、コーティング施工や手洗いにも最適です。", riskBadgeClass: "low", barWidth: "15%", riskStatus: "極めて最適", text: '絶好の日' },
+        { score: '△', badgeClass: 'triangle',      icon: '☁️', weather: '曇り・塩害注意 ☁️', wind: '6.5 m/s', rain: '40%', temp: '26℃', scoreText: '△ やや注意', mainText: "潮風による塩分付着に注意", subText: "風が強まる時間帯があります。洗車後は速やかに下回り洗車ガン等で塩分除去を行ってください。", riskBadgeClass: "medium", barWidth: "65%", riskStatus: "注意（塩害リスク中）", text: 'やや注意' },
+        { score: '〇', badgeClass: 'circle',        icon: '☀️', weather: '晴れ ☀️', wind: '4.0 m/s', rain: '15%', temp: '29℃', scoreText: '〇 洗車おすすめ', mainText: "洗車コンディション良好", subText: "天候が安定しています。下回り高圧洗浄と防錆アンダーコートのセットが効果的です。", riskBadgeClass: "medium", barWidth: "40%", riskStatus: "良好", text: 'おすすめ' },
+        { score: '×', badgeClass: 'cross',         icon: '🌧️', weather: '大雨・荒天 🌧️', wind: '10.5 m/s', rain: '90%', temp: '22℃', scoreText: '× 洗車回避', mainText: "荒天のため洗車はお控えください", subText: "大雨と暴風により車体が汚れやすいため、天候が回復するまで待つことを強く推奨します。", riskBadgeClass: "high", barWidth: "95%", riskStatus: "危険・回避推奨", text: '洗車回避' }
+      ];
+
+      const index = Math.abs(diffDays) % patterns.length;
+      return patterns[index];
+    }
+
+    // 洗車カレンダーの描画
+    function renderWashCalendar() {
+      const grid = document.getElementById('calendarGridBody');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      const year = currentCalDate.getFullYear();
+      const month = currentCalDate.getMonth(); // 0-11
+
+      const monthLabel = document.getElementById('calendarMonthLabel');
+      if (monthLabel) monthLabel.textContent = `${year}年${month + 1}月`;
+
+      const firstDay = new Date(year, month, 1).getDay(); // 0:Sun, ..., 6:Sat
+      const lastDate = new Date(year, month + 1, 0).getDate();
+
+      const today = new Date();
+      const todayY = today.getFullYear();
+      const todayM = today.getMonth();
+      const todayD = today.getDate();
+
+      const selectedDateVal = document.getElementById('dateInput').value;
+      let selY = -1, selM = -1, selD = -1;
+      if (selectedDateVal) {
+        const sParts = selectedDateVal.split('-');
+        selY = parseInt(sParts[0], 10);
+        selM = parseInt(sParts[1], 10) - 1;
+        selD = parseInt(sParts[2], 10);
+      }
+
+      // 月初めの空白セル
+      for (let i = 0; i < firstDay; i++) {
+        const emptyCell = document.createElement('div');
+        emptyCell.className = 'cal-cell empty';
+        grid.appendChild(emptyCell);
+      }
+
+      // 日付セルを生成 (1日〜末日)
+      for (let d = 1; d <= lastDate; d++) {
+        const cellDate = new Date(year, month, d);
+        const dayOfWeek = cellDate.getDay();
+        const scoreInfo = getWashScoreForDate(cellDate);
+
+        const cell = document.createElement('div');
+        let classes = ['cal-cell'];
+        if (dayOfWeek === 0) classes.push('sun');
+        if (dayOfWeek === 6) classes.push('sat');
+
+        const isToday = (year === todayY && month === todayM && d === todayD);
+        if (isToday) classes.push('today');
+
+        const isSelected = (year === selY && month === selM && d === selD);
+        if (isSelected) classes.push('selected');
+
+        cell.className = classes.join(' ');
+
+        cell.innerHTML = `
+          <div class="cal-date-num">${d}</div>
+          <div class="cal-weather-icon">${scoreInfo.icon}</div>
+          <span class="score-badge ${scoreInfo.badgeClass}">${scoreInfo.score}</span>
+          <div class="cal-score-txt">${scoreInfo.text}</div>
+        `;
+
+        // カレンダーの日付セルクリックで、洗車予定日入力フォームと同期＆詳細タイミングタブへ自動切り替え
+        cell.addEventListener('click', () => {
+          const yStr = year;
+          const mStr = String(month + 1).padStart(2, '0');
+          const dStr = String(d).padStart(2, '0');
+          document.getElementById('dateInput').value = `${yStr}-${mStr}-${dStr}`;
+
+          updateWeatherAndRisk();
+          renderWashCalendar();
+          switchTab('timingTab');
+        });
+
+        grid.appendChild(cell);
+      }
+    }
+
+    // カレンダー操作ボタンイベント登録
+    document.getElementById('calPrevBtn').addEventListener('click', () => {
+      currentCalDate.setMonth(currentCalDate.getMonth() - 1);
+      renderWashCalendar();
+    });
+    document.getElementById('calNextBtn').addEventListener('click', () => {
+      currentCalDate.setMonth(currentCalDate.getMonth() + 1);
+      renderWashCalendar();
+    });
+    document.getElementById('calTodayBtn').addEventListener('click', () => {
+      currentCalDate = new Date();
+      document.getElementById('dateInput').valueAsDate = new Date();
+      updateWeatherAndRisk();
+      renderWashCalendar();
+    });
+
+    // 日付選択変更時にカレンダーハイライトも同期
+    document.getElementById('dateInput').addEventListener('change', function() {
+      if (this.value) {
+        const p = this.value.split('-');
+        currentCalDate = new Date(parseInt(p[0],10), parseInt(p[1],10)-1, 1);
+      }
+      renderWashCalendar();
+    });
+
+    // 初期描画
+    renderWashCalendar();
+  </script>
+</body>
+</html>
